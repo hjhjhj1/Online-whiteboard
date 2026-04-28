@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useCallback, useMemo } from 'react'
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import type { Shape, Point, TransformHandle } from '../../types'
 import { useAppContext } from '../../store'
 import { 
@@ -21,7 +21,7 @@ const getShapePoints = (shape: Shape): Point[] => {
   return []
 }
 
-const renderShape = (shape: Shape): React.ReactNode => {
+const renderShape = (shape: Shape, isEditing: boolean): React.ReactNode => {
   if (shape.hidden) return null
 
   const opacity = shape.opacity / 100
@@ -121,6 +121,7 @@ const renderShape = (shape: Shape): React.ReactNode => {
 
     case 'text':
       const textShape = shape as any
+      if (isEditing) return null
       return (
         <g style={baseStyle}>
           <text
@@ -154,6 +155,11 @@ export const Canvas: React.FC<CanvasProps> = () => {
   const selectedShapesRef = useRef<Shape[]>([])
   const lastXRef = useRef<number>(0)
   const lastYRef = useRef<number>(0)
+  const clickTimerRef = useRef<NodeJS.Timeout | null>(null)
+  
+  const [editingTextShapeId, setEditingTextShapeId] = useState<string | null>(null)
+  const [editValue, setEditValue] = useState('')
+  const textInputRef = useRef<HTMLInputElement>(null)
 
   const selectedShapes = useMemo(() => {
     const shapes = state.shapes.filter(shape => 
@@ -176,6 +182,11 @@ export const Canvas: React.FC<CanvasProps> = () => {
     if (selectedShapes.length !== 1) return []
     return getTransformHandles(selectedShapes[0])
   }, [selectedShapes])
+
+  const editingTextShape = useMemo(() => {
+    if (!editingTextShapeId) return null
+    return state.shapes.find(s => s.id === editingTextShapeId)
+  }, [editingTextShapeId, state.shapes])
 
   const getMousePosition = useCallback((e: React.MouseEvent): Point => {
     if (!containerRef.current) return { x: 0, y: 0 }
@@ -256,8 +267,42 @@ export const Canvas: React.FC<CanvasProps> = () => {
     }
   }, [state.shapes.length])
 
+  const startTextEdit = useCallback((shape: Shape) => {
+    if (shape.type !== 'text') return
+    const textShape = shape as any
+    setEditingTextShapeId(shape.id)
+    setEditValue(textShape.text)
+    
+    setTimeout(() => {
+      textInputRef.current?.focus()
+      textInputRef.current?.select()
+    }, 10)
+  }, [])
+
+  const finishTextEdit = useCallback((cancel = false) => {
+    if (!editingTextShapeId) return
+    
+    if (!cancel) {
+      dispatch({ type: 'SAVE_HISTORY' })
+      dispatch({ 
+        type: 'UPDATE_SHAPE', 
+        payload: { 
+          id: editingTextShapeId, 
+          updates: { text: editValue || ' ' } 
+        } 
+      })
+    }
+    
+    setEditingTextShapeId(null)
+    setEditValue('')
+  }, [editingTextShapeId, editValue, dispatch])
+
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
     if (e.button !== 0) return
+    if (editingTextShapeId) {
+      finishTextEdit()
+      return
+    }
     
     const pos = getMousePosition(e)
     lastXRef.current = pos.x
@@ -318,6 +363,29 @@ export const Canvas: React.FC<CanvasProps> = () => {
           if (!state.selection.shapeIds.includes(clickedShape.id)) {
             dispatch({ type: 'SET_SELECTION', payload: [clickedShape.id] })
           }
+          
+          if (clickedShape.type === 'text') {
+            if (clickTimerRef.current) {
+              clearTimeout(clickTimerRef.current)
+              clickTimerRef.current = null
+              startTextEdit(clickedShape)
+              return
+            }
+            
+            clickTimerRef.current = setTimeout(() => {
+              clickTimerRef.current = null
+              dispatch({ type: 'SET_DRAGGING', payload: true })
+              dispatch({ type: 'SET_DRAG_START', payload: pos })
+              
+              const shape = state.shapes.find(s => s.id === clickedShape.id)
+              if (shape) {
+                dragOffsetRef.current = { x: pos.x - shape.x, y: pos.y - shape.y }
+              }
+              dispatch({ type: 'SAVE_HISTORY' })
+            }, 250)
+            return
+          }
+          
           dispatch({ type: 'SET_DRAGGING', payload: true })
           dispatch({ type: 'SET_DRAG_START', payload: pos })
           
@@ -328,6 +396,11 @@ export const Canvas: React.FC<CanvasProps> = () => {
           dispatch({ type: 'SAVE_HISTORY' })
         }
       } else {
+        if (clickTimerRef.current) {
+          clearTimeout(clickTimerRef.current)
+          clickTimerRef.current = null
+        }
+        
         dispatch({ type: 'SET_BOX_SELECTION', payload: {
           startX: pos.x,
           startY: pos.y,
@@ -350,11 +423,14 @@ export const Canvas: React.FC<CanvasProps> = () => {
     state.shapes,
     state.selection.shapeIds,
     state.boxSelection,
+    editingTextShapeId,
     getMousePosition, 
     sortedShapes,
     selectedShapes,
     allTransformHandles,
     createShape,
+    finishTextEdit,
+    startTextEdit,
     dispatch
   ])
 
@@ -415,8 +491,6 @@ export const Canvas: React.FC<CanvasProps> = () => {
       let newY = shape.y
       let newWidth = shape.width
       let newHeight = shape.height
-
-      const aspectRatio = shape.width / shape.height
 
       switch (handlePosition) {
         case 'nw':
@@ -584,6 +658,17 @@ export const Canvas: React.FC<CanvasProps> = () => {
       
       if (tempShape.type === 'text') {
         dispatch({ type: 'ADD_SHAPE', payload: { ...tempShape, width: 200, height: 40 } })
+        const newTextShape = { ...tempShape, width: 200, height: 40 }
+        setTimeout(() => {
+          const addedShape = state.shapes.find(s => 
+            s.type === 'text' && 
+            Math.abs(s.x - tempShape.x) < 1 && 
+            Math.abs(s.y - tempShape.y) < 1
+          )
+          if (addedShape) {
+            startTextEdit(addedShape)
+          }
+        }, 50)
       } else if ((tempShape.type === 'pencil' || tempShape.type === 'line') && 
           (tempShape as any).points && (tempShape as any).points.length > 1) {
         dispatch({ type: 'ADD_SHAPE', payload: tempShape })
@@ -603,6 +688,8 @@ export const Canvas: React.FC<CanvasProps> = () => {
   }, [
     state.isPanning,
     state.boxSelection,
+    state.shapes,
+    startTextEdit,
     dispatch
   ])
 
@@ -616,8 +703,11 @@ export const Canvas: React.FC<CanvasProps> = () => {
     const mouseX = e.clientX - rect.left
     const mouseY = e.clientY - rect.top
     
-    const zoomFactor = e.deltaY > 0 ? 0.9 : 1.1
-    const newZoom = Math.max(0.05, Math.min(10, state.canvas.zoom * zoomFactor))
+    const zoomFactor = e.deltaY > 0 ? 0.95 : 1.05
+    let newZoom = state.canvas.zoom * zoomFactor
+    
+    if (newZoom < 0.001) newZoom = 0.001
+    if (newZoom > 100) newZoom = 100
     
     const newOffsetX = mouseX - (mouseX - state.canvas.offsetX) * (newZoom / state.canvas.zoom)
     const newOffsetY = mouseY - (mouseY - state.canvas.offsetY) * (newZoom / state.canvas.zoom)
@@ -630,6 +720,17 @@ export const Canvas: React.FC<CanvasProps> = () => {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (editingTextShapeId) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault()
+          finishTextEdit()
+        } else if (e.key === 'Escape') {
+          e.preventDefault()
+          finishTextEdit(true)
+        }
+        return
+      }
+      
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
 
       if (e.key === 'Delete' || e.key === 'Backspace') {
@@ -744,7 +845,7 @@ export const Canvas: React.FC<CanvasProps> = () => {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [state.selection.shapeIds, state.shapes, dispatch])
+  }, [state.selection.shapeIds, state.shapes, editingTextShapeId, finishTextEdit, dispatch])
 
   const renderGrid = useMemo(() => {
     const { offsetX, offsetY, zoom } = state.canvas
@@ -764,6 +865,26 @@ export const Canvas: React.FC<CanvasProps> = () => {
     )
   }, [state.canvas])
 
+  const editingInputStyle: React.CSSProperties | null = editingTextShape && editingTextShape.type === 'text' ? {
+    position: 'absolute',
+    left: editingTextShape.x * state.canvas.zoom + state.canvas.offsetX,
+    top: editingTextShape.y * state.canvas.zoom + state.canvas.offsetY,
+    fontSize: (editingTextShape as any).fontSize * state.canvas.zoom,
+    fontFamily: (editingTextShape as any).fontFamily,
+    fontWeight: (editingTextShape as any).fontWeight,
+    color: editingTextShape.fill,
+    background: 'rgba(30, 30, 46, 0.9)',
+    border: '2px solid #89b4fa',
+    borderRadius: 4,
+    padding: '4px 8px',
+    outline: 'none',
+    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.3)',
+    transform: `rotate(${editingTextShape.rotation}deg)`,
+    transformOrigin: 'top left',
+    zIndex: 1000,
+    minWidth: 100,
+  } : null
+
   return (
     <div 
       ref={containerRef}
@@ -775,6 +896,18 @@ export const Canvas: React.FC<CanvasProps> = () => {
       onWheel={handleWheel}
       style={{ cursor: state.isPanning ? 'grabbing' : state.currentTool === 'select' ? 'default' : 'crosshair' }}
     >
+      {editingTextShape && editingInputStyle && (
+        <input
+          ref={textInputRef}
+          type="text"
+          value={editValue}
+          onChange={(e) => setEditValue(e.target.value)}
+          onBlur={() => finishTextEdit()}
+          style={editingInputStyle}
+          placeholder="输入文字..."
+        />
+      )}
+      
       <svg
         ref={svgRef}
         className="canvas-svg"
@@ -789,32 +922,32 @@ export const Canvas: React.FC<CanvasProps> = () => {
         </defs>
         
         <rect
-          x={-5000}
-          y={-5000}
-          width={10000}
-          height={10000}
+          x={-1000000}
+          y={-1000000}
+          width={2000000}
+          height={2000000}
           fill="#1a1a2e"
           style={{ pointerEvents: 'none' }}
         />
         
         <rect
-          x={-5000}
-          y={-5000}
-          width={10000}
-          height={10000}
+          x={-1000000}
+          y={-1000000}
+          width={2000000}
+          height={2000000}
           fill="url(#grid)"
           style={{ pointerEvents: 'none' }}
         />
 
         {sortedShapes.map(shape => (
           <g key={shape.id}>
-            {renderShape(shape)}
+            {renderShape(shape, shape.id === editingTextShapeId)}
           </g>
         ))}
 
-        {tempShapeRef.current && renderShape(tempShapeRef.current)}
+        {tempShapeRef.current && renderShape(tempShapeRef.current, false)}
 
-        {selectionBoundingBox && (
+        {selectionBoundingBox && !editingTextShapeId && (
           <g>
             <rect
               x={selectionBoundingBox.x}
