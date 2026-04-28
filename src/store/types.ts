@@ -1,4 +1,4 @@
-import { Shape, CanvasState, Selection, ToolType } from '../types'
+import type { Shape, CanvasState, Selection, ToolType } from '../types'
 
 export interface AppState {
   shapes: Shape[]

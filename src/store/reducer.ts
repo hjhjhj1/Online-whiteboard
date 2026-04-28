@@ -1,5 +1,5 @@
-import { AppState, AppAction } from './types'
-import { HistoryState } from '../types'
+import type { AppState, AppAction } from './types'
+import type { HistoryState } from '../types'
 
 const createInitialState = (): AppState => ({
   shapes: [],

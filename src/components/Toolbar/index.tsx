@@ -1,5 +1,5 @@
 import React from 'react'
-import { ToolType } from '../../types'
+import type { ToolType } from '../../types'
 import { useAppContext } from '../../store'
 import './Toolbar.css'
 

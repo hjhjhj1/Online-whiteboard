@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useCallback, useMemo } from 'react'
-import { Shape, Point, TransformHandle } from '../../types'
+import type { Shape, Point, TransformHandle } from '../../types'
 import { useAppContext } from '../../store'
 import { 
   screenToCanvas, 

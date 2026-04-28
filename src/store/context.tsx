@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useReducer, ReactNode } from 'react'
-import { AppState, AppAction } from './types'
+import type { AppState, AppAction } from './types'
 import { initialState, appReducer } from './reducer'
 
 interface AppContextType {
