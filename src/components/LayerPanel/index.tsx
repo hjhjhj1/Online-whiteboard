@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react'
-import { Shape } from '../../types'
+import type { Shape } from '../../types'
 import { useAppContext } from '../../store'
 import './LayerPanel.css'
 
