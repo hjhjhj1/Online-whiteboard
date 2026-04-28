@@ -1,0 +1,61 @@
+.canvas-container {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  background: #11111b;
+  cursor: default;
+}
+
+.canvas-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.canvas-svg text {
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: none;
+}
+
+.canvas-svg * {
+  -webkit-user-drag: none;
+  user-drag: none;
+}
+
+.canvas-container:active {
+  cursor: grabbing;
+}
+
+.canvas-container[data-tool="select"]:not([data-panning="true"]):not([data-dragging="true"]) {
+  cursor: default;
+}
+
+.canvas-container[data-tool="rectangle"],
+.canvas-container[data-tool="circle"],
+.canvas-container[data-tool="triangle"],
+.canvas-container[data-tool="line"],
+.canvas-container[data-tool="arrow"],
+.canvas-container[data-tool="pencil"],
+.canvas-container[data-tool="text"] {
+  cursor: crosshair;
+}
+
+.canvas-container[data-panning="true"] {
+  cursor: grabbing !important;
+}
+
+.canvas-container[data-dragging="true"] {
+  cursor: move;
+}
+
+.canvas-svg::-webkit-scrollbar {
+  display: none;
+}
+
+.canvas-svg {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}

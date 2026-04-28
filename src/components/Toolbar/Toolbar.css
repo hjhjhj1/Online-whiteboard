@@ -1,0 +1,81 @@
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  background: #1e1e2e;
+  border-bottom: 1px solid #313244;
+  height: 52px;
+  box-sizing: border-box;
+}
+
+.toolbar-tools {
+  display: flex;
+  gap: 4px;
+}
+
+.toolbar-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #cdd6f4;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.toolbar-btn:hover {
+  background: #313244;
+}
+
+.toolbar-btn.active {
+  background: #89b4fa;
+  color: #1e1e2e;
+}
+
+.toolbar-icon {
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.toolbar-action-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 6px;
+  background: #313244;
+  color: #cdd6f4;
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.15s ease;
+}
+
+.toolbar-action-btn:hover {
+  background: #45475a;
+}
+
+.toolbar-divider {
+  width: 1px;
+  height: 24px;
+  background: #45475a;
+  margin: 0 8px;
+}
+
+.zoom-display {
+  color: #a6adc8;
+  font-size: 13px;
+  font-family: var(--mono);
+}
